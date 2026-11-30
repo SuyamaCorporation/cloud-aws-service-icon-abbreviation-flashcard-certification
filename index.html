@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AWS サービス フラッシュカード 認定試験対策</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<style>
+  .card-flip { perspective: 1000px; }
+  .card-inner { transition: transform 0.6s; transform-style: preserve-3d; position: relative; }
+  .card-inner.flipped { transform: rotateY(180deg); }
+  .card-front, .card-back { backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .card-back { transform: rotateY(180deg); position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+  .category-badge { font-size: 0.65rem; }
+</style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen">
+<div class="max-w-5xl mx-auto px-4 py-6">
+  <h1 class="text-2xl font-bold text-center mb-2 text-orange-400">☁️ AWS サービス フラッシュカード</h1>
+  <p class="text-center text-gray-400 text-sm mb-6">認定試験対策 — SAA / DVA / SOA</p>
+
+  <!-- Filters -->
+  <div class="bg-gray-800 rounded-xl p-4 mb-6">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+      <div>
+        <label class="block text-sm font-semibold mb-2 text-gray-300">試験フィルタ</label>
+        <div class="flex flex-wrap gap-2" id="examFilters">
+          <button class="exam-btn px-3 py-1 rounded-full text-sm border border-orange-500 text-orange-400 hover:bg-orange-500 hover:text-white transition" data-exam="all">全て</button>
+          <button class="exam-btn px-3 py-1 rounded-full text-sm border border-blue-500 text-blue-400 hover:bg-blue-500 hover:text-white transition" data-exam="SAA">SAA-C03</button>
+          <button class="exam-btn px-3 py-1 rounded-full text-sm border border-green-500 text-green-400 hover:bg-green-500 hover:text-white transition" data-exam="DVA">DVA-C02</button>
+          <button class="exam-btn px-3 py-1 rounded-full text-sm border border-purple-500 text-purple-400 hover:bg-purple-500 hover:text-white transition" data-exam="SOA">SOA-C02</button>
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-semibold mb-2 text-gray-300">カテゴリフィルタ</label>
+        <select id="categoryFilter" class="w-full bg-gray-700 text-white rounded-lg px-3 py-1.5 text-sm border border-gray-600 focus:outline-none focus:border-orange-400">
+          <option value="all">全カテゴリ</option>
+          <option value="コンピューティング">コンピューティング</option>
+          <option value="ストレージ">ストレージ</option>
+          <option value="データベース">データベース</option>
+          <option value="ネットワーク">ネットワーク</option>
+          <option value="セキュリティ">セキュリティ</option>
+          <option value="AI/ML">AI/ML</option>
+          <option value="分析">分析</option>
+          <option value="統合">統合</option>
+          <option value="管理">管理</option>
+        </select>
+      </div>
+    </div>
+    <div class="mt-3 flex gap-3 items-center">
+      <label class="flex items-center gap-2 cursor-pointer">
+        <input type="checkbox" id="weakModeToggle" class="w-4 h-4 accent-red-500">
+        <span class="text-sm text-red-400">苦手問題集中モード</span>
+      </label>
+      <span class="text-gray-500 text-sm ml-auto" id="filterCount"></span>
+    </div>
+  </div>
+
+  <!-- Mode Toggle -->
+  <div class="flex justify-center gap-3 mb-6">
+    <button id="flashcardModeBtn" onclick="setMode('flashcard')" class="px-4 py-2 rounded-lg bg-orange-500 text-white font-semibold text-sm">フラッシュカード</button>
+    <button id="quizModeBtn" onclick="setMode('quiz')" class="px-4 py-2 rounded-lg bg-gray-700 text-gray-300 font-semibold text-sm hover:bg-gray-600">クイズ（4択）</button>
+  </div>
+
+  <!-- Flashcard Mode -->
+  <div id="flashcardSection">
+    <div class="card-flip w-full max-w-lg mx-auto h-64 cursor-pointer" onclick="flipCard()" role="button" aria-label="カードをめくる" tabindex="0">
+      <div class="card-inner w-full h-full" id="cardInner">
+        <div class="card-front bg-gray-800 rounded-2xl w-full h-full flex flex-col items-center justify-center p-6 border border-gray-700 shadow-xl">
+          <div id="cardCategory" class="text-xs px-2 py-0.5 rounded-full bg-gray-700 text-gray-400 mb-3"></div>
+          <div id="cardExams" class="flex gap-1 mb-4"></div>
+          <div id="cardAbbr" class="text-4xl font-bold text-orange-400 mb-2"></div>
+          <div id="cardName" class="text-lg text-white text-center"></div>
+          <p class="text-gray-500 text-xs mt-4">クリックで用途を見る</p>
+        </div>
+        <div class="card-back bg-gray-700 rounded-2xl flex flex-col items-center justify-center p-6 border border-orange-500 shadow-xl">
+          <div id="cardBackName" class="text-xl font-bold text-orange-400 mb-3 text-center"></div>
+          <div id="cardUse" class="text-base text-white text-center leading-relaxed mb-3"></div>
+          <div id="cardKeywords" class="flex flex-wrap gap-1 justify-center"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="flex justify-center items-center gap-4 mt-6">
+      <button onclick="prevCard()" class="px-5 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm font-semibold transition" aria-label="前のカード">◀ 前</button>
+      <span id="cardProgress" class="text-gray-400 text-sm"></span>
+      <button onclick="nextCard()" class="px-5 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm font-semibold transition" aria-label="次のカード">次 ▶</button>
+    </div>
+    <div class="flex justify-center gap-3 mt-4">
+      <button onclick="markResult(true)" class="px-5 py-2 bg-green-700 hover:bg-green-600 rounded-lg text-sm font-semibold transition" aria-label="正解">✓ 正解</button>
+      <button onclick="markResult(false)" class="px-5 py-2 bg-red-700 hover:bg-red-600 rounded-lg text-sm font-semibold transition" aria-label="不正解">✗ 不正解</button>
+      <button onclick="shuffleCards()" class="px-5 py-2 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm font-semibold transition" aria-label="シャッフル">🔀 シャッフル</button>
+    </div>
+  </div>
+
+  <!-- Quiz Mode -->
+  <div id="quizSection" class="hidden max-w-2xl mx-auto">
+    <div class="bg-gray-800 rounded-2xl p-6 border border-gray-700">
+      <div id="quizQuestion" class="text-lg font-semibold text-center mb-6 text-white min-h-16"></div>
+      <div id="quizOptions" class="grid grid-cols-1 gap-3"></div>
+      <div id="quizFeedback" class="mt-4 text-center text-sm font-semibold hidden"></div>
+      <div class="flex justify-center mt-4">
+        <button onclick="nextQuiz()" id="nextQuizBtn" class="px-6 py-2 bg-orange-500 hover:bg-orange-400 rounded-lg text-sm font-semibold transition hidden">次の問題</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Stats -->
+  <div class="mt-8 bg-gray-800 rounded-xl p-4">
+    <h2 class="text-sm font-semibold text-gray-300 mb-3">正答率トラッキング</h2>
+    <div class="grid grid-cols-3 gap-3 text-center">
+      <div class="bg-gray-700 rounded-lg p-3">
+        <div id="statTotal" class="text-2xl font-bold text-white">0</div>
+        <div class="text-xs text-gray-400 mt-1">解答数</div>
+      </div>
+      <div class="bg-green-900 rounded-lg p-3">
+        <div id="statCorrect" class="text-2xl font-bold text-green-400">0</div>
+        <div class="text-xs text-gray-400 mt-1">正解</div>
+      </div>
+      <div class="bg-gray-700 rounded-lg p-3">
+        <div id="statRate" class="text-2xl font-bold text-orange-400">-</div>
+        <div class="text-xs text-gray-400 mt-1">正答率</div>
+      </div>
+    </div>
+    <button onclick="resetStats()" class="mt-3 text-xs text-gray-500 hover:text-gray-300 transition">統計をリセット</button>
+  </div>
+</div>
+
+<script>
+const AWS_SERVICES = [
+  {abbr:"EC2",name:"Elastic Compute Cloud",category:"コンピューティング",exams:["SAA","DVA","SOA"],use:"スケーラブルな仮想サーバー。OSからインスタンスタイプまで柔軟に設定可能",keywords:["仮想マシン","インスタンス","AMI","AutoScaling"]},
+  {abbr:"Lambda",name:"AWS Lambda",category:"コンピューティング",exams:["SAA","DVA","SOA"],use:"サーバーレス関数実行。コードをアップロードするだけでスケールする",keywords:["サーバーレス","関数","イベント駆動","FaaS"]},
+  {abbr:"ECS",name:"Elastic Container Service",category:"コンピューティング",exams:["SAA","DVA"],use:"Dockerコンテナのオーケストレーションサービス",keywords:["コンテナ","Docker","タスク","クラスター"]},
+  {abbr:"EKS",name:"Elastic Kubernetes Service",category:"コンピューティング",exams:["SAA","DVA"],use:"マネージドKubernetesクラスター。k8sワークロードを簡単に実行",keywords:["Kubernetes","k8s","Pod","ノード"]},
+  {abbr:"Fargate",name:"AWS Fargate",category:"コンピューティング",exams:["SAA","DVA"],use:"サーバーレスコンテナ実行環境。EC2インスタンス管理不要",keywords:["サーバーレス","コンテナ","ECS","EKS"]},
+  {abbr:"Beanstalk",name:"AWS Elastic Beanstalk",category:"コンピューティング",exams:["DVA","SOA"],use:"アプリのデプロイ・スケーリングを自動化するPaaSサービス",keywords:["PaaS","デプロイ","自動スケール","環境管理"]},
+  {abbr:"S3",name:"Simple Storage Service",category:"ストレージ",exams:["SAA","DVA","SOA"],use:"無限スケールのオブジェクトストレージ。静的ウェブホスティングも可能",keywords:["オブジェクト","バケット","静的ホスティング","バージョニング"]},
+  {abbr:"EBS",name:"Elastic Block Store",category:"ストレージ",exams:["SAA","SOA"],use:"EC2インスタンス用の永続的ブロックストレージ。SSD/HDDタイプ選択可",keywords:["ブロック","ボリューム","スナップショット","EC2"]},
+  {abbr:"EFS",name:"Elastic File System",category:"ストレージ",exams:["SAA","SOA"],use:"複数EC2インスタンスから同時アクセス可能なNFSマネージドファイルシステム",keywords:["共有ファイル","NFS","マウント","自動スケール"]},
+  {abbr:"Glacier",name:"S3 Glacier",category:"ストレージ",exams:["SAA","SOA"],use:"低コストな長期アーカイブストレージ。取得には時間がかかる",keywords:["アーカイブ","低コスト","長期保存","バックアップ"]},
+  {abbr:"RDS",name:"Relational Database Service",category:"データベース",exams:["SAA","DVA","SOA"],use:"マネージドリレーショナルDB。MySQL/PostgreSQL/Aurora等をサポート",keywords:["SQL","マルチAZ","リードレプリカ","バックアップ"]},
+  {abbr:"DynamoDB",name:"Amazon DynamoDB",category:"データベース",exams:["SAA","DVA"],use:"サーバーレスNoSQLデータベース。ミリ秒以下のレイテンシを実現",keywords:["NoSQL","キーバリュー","サーバーレス","DAX"]},
+  {abbr:"Aurora",name:"Amazon Aurora",category:"データベース",exams:["SAA","DVA"],use:"MySQL/PostgreSQL互換の高性能マネージドDB。RDSより5倍高速",keywords:["高性能","MySQL互換","自動スケール","マルチAZ"]},
+  {abbr:"ElastiCache",name:"Amazon ElastiCache",category:"データベース",exams:["SAA","DVA"],use:"RedisまたはMemcachedのマネージドキャッシュサービス",keywords:["Redis","Memcached","キャッシュ","低レイテンシ"]},
+  {abbr:"Redshift",name:"Amazon Redshift",category:"データベース",exams:["SAA"],use:"ペタバイト規模のデータウェアハウス。列指向ストレージで分析に最適",keywords:["データウェアハウス","OLAP","列指向","BI"]},
+  {abbr:"VPC",name:"Virtual Private Cloud",category:"ネットワーク",exams:["SAA","DVA","SOA"],use:"論理的に分離されたAWSネットワーク環境。サブネット/ルートテーブル管理",keywords:["プライベートネットワーク","サブネット","セキュリティグループ","NACL"]},
+  {abbr:"CloudFront",name:"Amazon CloudFront",category:"ネットワーク",exams:["SAA","DVA"],use:"グローバルCDN。エッジロケーションでコンテンツを高速配信",keywords:["CDN","エッジ","キャッシュ","低レイテンシ"]},
+  {abbr:"Route53",name:"Amazon Route 53",category:"ネットワーク",exams:["SAA","SOA"],use:"スケーラブルなDNSサービス。ドメイン登録・ヘルスチェック・ルーティング",keywords:["DNS","ドメイン","フェイルオーバー","地理的ルーティング"]},
+  {abbr:"ELB",name:"Elastic Load Balancing",category:"ネットワーク",exams:["SAA","DVA","SOA"],use:"ALB/NLB/CLBによる負荷分散。複数AZにトラフィックを分散",keywords:["ロードバランサー","ALB","NLB","AutoScaling"]},
+  {abbr:"API GW",name:"API Gateway",category:"ネットワーク",exams:["SAA","DVA"],use:"RESTful/WebSocket APIの作成・管理・デプロイ。LambdaとのCI組み合わせが典型",keywords:["REST","WebSocket","Lambda","サーバーレス"]},
+  {abbr:"IAM",name:"Identity and Access Management",category:"セキュリティ",exams:["SAA","DVA","SOA"],use:"AWSリソースへのアクセス管理。ユーザー・グループ・ロール・ポリシー",keywords:["認証","認可","ポリシー","ロール","MFA"]},
+  {abbr:"KMS",name:"Key Management Service",category:"セキュリティ",exams:["SAA","DVA","SOA"],use:"暗号化キーの作成・管理。S3/EBS/RDSの暗号化に統合",keywords:["暗号化","CMK","キー管理","FIPS"]},
+  {abbr:"Cognito",name:"Amazon Cognito",category:"セキュリティ",exams:["DVA"],use:"ウェブ/モバイルアプリのユーザー認証・認可。ユーザープール/IDプール",keywords:["認証","OAuth","JWT","ユーザープール"]},
+  {abbr:"WAF",name:"Web Application Firewall",category:"セキュリティ",exams:["SAA","SOA"],use:"SQLインジェクションやXSSからウェブアプリを保護するファイアウォール",keywords:["ファイアウォール","SQLインジェクション","XSS","ルール"]},
+  {abbr:"Shield",name:"AWS Shield",category:"セキュリティ",exams:["SAA"],use:"DDoS攻撃からAWSリソースを保護。StandardとAdvancedの2層",keywords:["DDoS","保護","Shield Standard","Shield Advanced"]},
+  {abbr:"CloudWatch",name:"Amazon CloudWatch",category:"管理",exams:["SAA","DVA","SOA"],use:"AWSリソースの監視・ログ収集・アラーム設定。メトリクスダッシュボード",keywords:["監視","メトリクス","ログ","アラーム","ダッシュボード"]},
+  {abbr:"CloudTrail",name:"AWS CloudTrail",category:"管理",exams:["SAA","SOA"],use:"AWSアカウントのAPI呼び出し履歴を記録・監査。コンプライアンス対応",keywords:["監査","API履歴","コンプライアンス","イベントログ"]},
+  {abbr:"Config",name:"AWS Config",category:"管理",exams:["SAA","SOA"],use:"AWSリソースの設定変更を継続的に記録・評価。コンプライアンスルール",keywords:["設定管理","コンプライアンス","変更追跡","ルール"]},
+  {abbr:"SSM",name:"Systems Manager",category:"管理",exams:["SOA"],use:"EC2インスタンスの運用管理。パラメータストア・パッチマネージャー等",keywords:["運用管理","パラメータストア","パッチ","Run Command"]},
+  {abbr:"CFn",name:"CloudFormation",category:"管理",exams:["SAA","DVA","SOA"],use:"IaCでAWSインフラをコードで定義・デプロイ。スタックで一括管理",keywords:["IaC","テンプレート","スタック","自動化"]},
+  {abbr:"SQS",name:"Simple Queue Service",category:"統合",exams:["SAA","DVA"],use:"完全マネージドのメッセージキュー。疎結合アーキテクチャを実現",keywords:["キュー","メッセージ","疎結合","標準キュー","FIFOキュー"]},
+  {abbr:"SNS",name:"Simple Notification Service",category:"統合",exams:["SAA","DVA"],use:"Pub/Subメッセージング。メール/SMS/Lambda/SQSへのファンアウト",keywords:["Pub/Sub","通知","ファンアウト","トピック"]},
+  {abbr:"EventBridge",name:"Amazon EventBridge",category:"統合",exams:["DVA"],use:"サーバーレスイベントバス。スケジュールやイベントパターンでLambdaを起動",keywords:["イベントバス","ルール","スケジュール","サーバーレス"]},
+  {abbr:"Step Fn",name:"AWS Step Functions",category:"統合",exams:["DVA"],use:"複数のLambdaやサービスをワークフローとして連携するオーケストレーター",keywords:["ワークフロー","ステートマシン","オーケストレーション","Lambda連携"]},
+  {abbr:"Kinesis",name:"Amazon Kinesis",category:"分析",exams:["SAA","DVA"],use:"リアルタイムストリームデータの収集・処理・分析",keywords:["ストリーム","リアルタイム","データストリーム","Firehose"]},
+  {abbr:"Athena",name:"Amazon Athena",category:"分析",exams:["SAA"],use:"S3上のデータをSQLで直接クエリ。サーバーレス分析",keywords:["サーバーレス","SQL","S3","クエリ"]},
+  {abbr:"Glue",name:"AWS Glue",category:"分析",exams:["SAA"],use:"サーバーレスETLサービス。データカタログと変換ジョブを管理",keywords:["ETL","データカタログ","変換","サーバーレス"]},
+  {abbr:"SageMaker",name:"Amazon SageMaker",category:"AI/ML",exams:["SAA"],use:"MLモデルの構築・訓練・デプロイを統合管理するプラットフォーム",keywords:["機械学習","モデル訓練","推論","ノートブック"]},
+  {abbr:"Rekognition",name:"Amazon Rekognition",category:"AI/ML",exams:["SAA"],use:"画像・動画のAI分析。顔認識・物体検出・テキスト認識",keywords:["画像認識","顔認識","物体検出","AI"]},
+  {abbr:"Textract",name:"Amazon Textract",category:"AI/ML",exams:["SAA"],use:"ドキュメントからテキスト・データを自動抽出するAIサービス",keywords:["OCR","テキスト抽出","フォーム","AI"]},
+  {abbr:"Comprehend",name:"Amazon Comprehend",category:"AI/ML",exams:["DVA"],use:"自然言語処理（NLP）サービス。感情分析・エンティティ認識・言語検出",keywords:["NLP","感情分析","テキスト分析","AI"]},
+  {abbr:"Polly",name:"Amazon Polly",category:"AI/ML",exams:["DVA"],use:"テキストをリアルな音声に変換するTTSサービス",keywords:["テキスト音声変換","TTS","音声合成","多言語"]},
+  {abbr:"Lex",name:"Amazon Lex",category:"AI/ML",exams:["DVA"],use:"音声・テキストによる会話型インターフェース構築。チャットボット基盤",keywords:["チャットボット","会話AI","音声認識","NLU"]},
+  {abbr:"CodeCommit",name:"AWS CodeCommit",category:"管理",exams:["DVA"],use:"マネージドGitリポジトリ。プライベートソースコード管理",keywords:["Git","ソース管理","リポジトリ","CI/CD"]},
+  {abbr:"CodeBuild",name:"AWS CodeBuild",category:"管理",exams:["DVA"],use:"サーバーレスビルドサービス。コードのコンパイル・テスト・パッケージ",keywords:["ビルド","CI","テスト","サーバーレス"]},
+  {abbr:"CodeDeploy",name:"AWS CodeDeploy",category:"管理",exams:["DVA"],use:"EC2/Lambda/ECSへの自動デプロイ。Blue/Green・ローリングデプロイ",keywords:["デプロイ","CD","Blue/Green","ローリング"]},
+  {abbr:"CodePipeline",name:"AWS CodePipeline",category:"管理",exams:["DVA"],use:"CI/CDパイプラインの自動化。ソース→ビルド→デプロイを連携",keywords:["CI/CD","パイプライン","自動化","DevOps"]},
+  {abbr:"X-Ray",name:"AWS X-Ray",category:"管理",exams:["DVA"],use:"分散アプリのデバッグ・パフォーマンス分析。リクエストトレース",keywords:["トレース","デバッグ","パフォーマンス","サービスマップ"]},
+  {abbr:"Secrets Mgr",name:"Secrets Manager",category:"セキュリティ",exams:["DVA","SOA"],use:"DBパスワード・APIキーの安全な保管と自動ローテーション",keywords:["シークレット","パスワード","ローテーション","KMS"]},
+  {abbr:"ACM",name:"Certificate Manager",category:"セキュリティ",exams:["SAA","SOA"],use:"SSL/TLS証明書の発行・管理・更新を自動化",keywords:["SSL","TLS","証明書","HTTPS"]},
+  {abbr:"Organizations",name:"AWS Organizations",category:"管理",exams:["SAA","SOA"],use:"複数AWSアカウントの一元管理。SCP（サービスコントロールポリシー）適用",keywords:["マルチアカウント","SCP","組織管理","統合請求"]},
+  {abbr:"Trusted Advisor",name:"AWS Trusted Advisor",category:"管理",exams:["SOA"],use:"コスト最適化・セキュリティ・パフォーマンス・可用性のベストプラクティス確認",keywords:["ベストプラクティス","コスト最適化","セキュリティチェック","推奨事項"]},
+  {abbr:"Cost Explorer",name:"AWS Cost Explorer",category:"管理",exams:["SOA"],use:"AWSコストと使用状況の可視化・予測・最適化分析",keywords:["コスト分析","予算","使用量","節約"]},
+  {abbr:"Direct Connect",name:"AWS Direct Connect",category:"ネットワーク",exams:["SAA"],use:"オンプレミスとAWSを専用線で接続。低レイテンシ・高帯域",keywords:["専用線","ハイブリッド","オンプレミス","プライベート接続"]},
+  {abbr:"VPN",name:"AWS Site-to-Site VPN",category:"ネットワーク",exams:["SAA"],use:"オンプレミスとAWSをIPsec VPNで暗号化接続",keywords:["VPN","暗号化","ハイブリッド","IPsec"]},
+  {abbr:"Transit GW",name:"Transit Gateway",category:"ネットワーク",exams:["SAA"],use:"複数VPCとオンプレミスネットワークを中央ハブで相互接続",keywords:["ハブ","VPC接続","ルーティング","マルチVPC"]},
+  {abbr:"FSx",name:"Amazon FSx",category:"ストレージ",exams:["SAA"],use:"Windows File Server/Lustreのマネージドファイルシステム",keywords:["Windows共有","ファイルシステム","Lustre","HPC"]},
+  {abbr:"Storage GW",name:"Storage Gateway",category:"ストレージ",exams:["SAA"],use:"オンプレミスとS3/EBS/Glacierを連携するハイブリッドストレージ",keywords:["ハイブリッド","オンプレミス","S3連携","バックアップ"]},
+  {abbr:"DataSync",name:"AWS DataSync",category:"ストレージ",exams:["SAA","SOA"],use:"オンプレミス/他クラウドからAWSへのデータ転送を高速自動化",keywords:["データ転送","移行","自動化","高速"]}
+];
+
+let currentCards = [...AWS_SERVICES];
+let currentIndex = 0;
+let isFlipped = false;
+let stats = JSON.parse(localStorage.getItem('aws-flashcard-stats') || '{"total":0,"correct":0,"weak":{}}');
+let currentExam = 'all';
+let currentCategory = 'all';
+let weakMode = false;
+let currentMode = 'flashcard';
+let quizIndex = 0;
+let quizCards = [];
+
+const categoryColors = {
+  "コンピューティング":"bg-orange-900 text-orange-300",
+  "ストレージ":"bg-blue-900 text-blue-300",
+  "データベース":"bg-green-900 text-green-300",
+  "ネットワーク":"bg-cyan-900 text-cyan-300",
+  "セキュリティ":"bg-red-900 text-red-300",
+  "AI/ML":"bg-purple-900 text-purple-300",
+  "分析":"bg-yellow-900 text-yellow-300",
+  "統合":"bg-pink-900 text-pink-300",
+  "管理":"bg-gray-700 text-gray-300"
+};
+
+const examColors = {"SAA":"bg-blue-700 text-blue-200","DVA":"bg-green-700 text-green-200","SOA":"bg-purple-700 text-purple-200"};
+
+function applyFilters() {
+  let filtered = AWS_SERVICES;
+  if (currentExam !== 'all') filtered = filtered.filter(s => s.exams.includes(currentExam));
+  if (currentCategory !== 'all') filtered = filtered.filter(s => s.category === currentCategory);
+  if (weakMode) {
+    filtered = filtered.filter(s => (stats.weak[s.abbr] || 0) > 0);
+    if (filtered.length === 0) filtered = AWS_SERVICES;
+  }
+  currentCards = filtered;
+  currentIndex = 0;
+  document.getElementById('filterCount').textContent = `${currentCards.length} 件`;
+  updateCard();
+}
+
+function updateCard() {
+  if (currentCards.length === 0) return;
+  const s = currentCards[currentIndex];
+  isFlipped = false;
+  document.getElementById('cardInner').classList.remove('flipped');
+  document.getElementById('cardCategory').className = `text-xs px-2 py-0.5 rounded-full mb-3 ${categoryColors[s.category] || 'bg-gray-700 text-gray-400'}`;
+  document.getElementById('cardCategory').textContent = s.category;
+  const examsEl = document.getElementById('cardExams');
+  examsEl.innerHTML = s.exams.map(e => `<span class="text-xs px-2 py-0.5 rounded-full ${examColors[e]}">${e}</span>`).join('');
+  document.getElementById('cardAbbr').textContent = s.abbr;
+  document.getElementById('cardName').textContent = s.name;
+  document.getElementById('cardBackName').textContent = `${s.abbr} — ${s.name}`;
+  document.getElementById('cardUse').textContent = s.use;
+  const kw = document.getElementById('cardKeywords');
+  kw.innerHTML = s.keywords.map(k => `<span class="text-xs bg-gray-600 text-gray-300 px-2 py-0.5 rounded">${k}</span>`).join('');
+  document.getElementById('cardProgress').textContent = `${currentIndex + 1} / ${currentCards.length}`;
+}
+
+function flipCard() {
+  isFlipped = !isFlipped;
+  document.getElementById('cardInner').classList.toggle('flipped', isFlipped);
+}
+
+function prevCard() {
+  currentIndex = (currentIndex - 1 + currentCards.length) % currentCards.length;
+  updateCard();
+}
+
+function nextCard() {
+  currentIndex = (currentIndex + 1) % currentCards.length;
+  updateCard();
+}
+
+function shuffleCards() {
+  currentCards = currentCards.sort(() => Math.random() - 0.5);
+  currentIndex = 0;
+  updateCard();
+}
+
+function markResult(correct) {
+  const s = currentCards[currentIndex];
+  stats.total++;
+  if (correct) {
+    stats.correct++;
+    if (stats.weak[s.abbr]) stats.weak[s.abbr] = Math.max(0, stats.weak[s.abbr] - 1);
+  } else {
+    stats.weak[s.abbr] = (stats.weak[s.abbr] || 0) + 1;
+  }
+  localStorage.setItem('aws-flashcard-stats', JSON.stringify(stats));
+  updateStats();
+  nextCard();
+}
+
+function updateStats() {
+  document.getElementById('statTotal').textContent = stats.total;
+  document.getElementById('statCorrect').textContent = stats.correct;
+  document.getElementById('statRate').textContent = stats.total > 0 ? Math.round(stats.correct/stats.total*100) + '%' : '-';
+}
+
+function resetStats() {
+  if (confirm('統計をリセットしますか？')) {
+    stats = {total:0,correct:0,weak:{}};
+    localStorage.setItem('aws-flashcard-stats', JSON.stringify(stats));
+    updateStats();
+  }
+}
+
+function setMode(mode) {
+  currentMode = mode;
+  document.getElementById('flashcardSection').classList.toggle('hidden', mode !== 'flashcard');
+  document.getElementById('quizSection').classList.toggle('hidden', mode !== 'quiz');
+  document.getElementById('flashcardModeBtn').className = `px-4 py-2 rounded-lg font-semibold text-sm ${mode==='flashcard'?'bg-orange-500 text-white':'bg-gray-700 text-gray-300 hover:bg-gray-600'}`;
+  document.getElementById('quizModeBtn').className = `px-4 py-2 rounded-lg font-semibold text-sm ${mode==='quiz'?'bg-orange-500 text-white':'bg-gray-700 text-gray-300 hover:bg-gray-600'}`;
+  if (mode === 'quiz') startQuiz();
+}
+
+function startQuiz() {
+  quizCards = [...currentCards].sort(() => Math.random() - 0.5);
+  quizIndex = 0;
+  showQuiz();
+}
+
+function showQuiz() {
+  if (quizIndex >= quizCards.length) {
+    document.getElementById('quizQuestion').textContent = 'クイズ終了！お疲れ様でした。';
+    document.getElementById('quizOptions').innerHTML = '';
+    document.getElementById('nextQuizBtn').classList.add('hidden');
+    return;
+  }
+  const s = quizCards[quizIndex];
+  document.getElementById('quizQuestion').innerHTML = `<div class="text-gray-400 text-xs mb-2">次のAWSサービスの用途は？</div><div class="text-2xl font-bold text-orange-400">${s.abbr}</div><div class="text-base text-gray-300">${s.name}</div>`;
+  document.getElementById('quizFeedback').classList.add('hidden');
+  document.getElementById('nextQuizBtn').classList.add('hidden');
+
+  const wrongPool = currentCards.filter(c => c.abbr !== s.abbr);
+  const wrongs = wrongPool.sort(() => Math.random() - 0.5).slice(0, 3);
+  const options = [...wrongs, s].sort(() => Math.random() - 0.5);
+
+  const optEl = document.getElementById('quizOptions');
+  optEl.innerHTML = options.map((o, i) => `
+    <button onclick="checkQuiz('${o.abbr}','${s.abbr}')"
+      class="quiz-opt w-full text-left p-3 bg-gray-700 hover:bg-gray-600 rounded-lg text-sm transition border border-transparent"
+      data-abbr="${o.abbr}" aria-label="${o.use}">
+      ${o.use}
+    </button>`).join('');
+}
+
+function checkQuiz(selected, correct) {
+  const fb = document.getElementById('quizFeedback');
+  fb.classList.remove('hidden');
+  document.querySelectorAll('.quiz-opt').forEach(btn => {
+    btn.disabled = true;
+    if (btn.dataset.abbr === correct) btn.className = 'quiz-opt w-full text-left p-3 bg-green-800 rounded-lg text-sm border border-green-500';
+    else if (btn.dataset.abbr === selected && selected !== correct) btn.className = 'quiz-opt w-full text-left p-3 bg-red-800 rounded-lg text-sm border border-red-500';
+  });
+  if (selected === correct) {
+    fb.textContent = '✓ 正解！';
+    fb.className = 'mt-4 text-center text-sm font-semibold text-green-400';
+    stats.total++; stats.correct++;
+  } else {
+    fb.textContent = `✗ 不正解。正解: ${correct}`;
+    fb.className = 'mt-4 text-center text-sm font-semibold text-red-400';
+    stats.total++;
+    const s = quizCards[quizIndex];
+    stats.weak[s.abbr] = (stats.weak[s.abbr] || 0) + 1;
+  }
+  localStorage.setItem('aws-flashcard-stats', JSON.stringify(stats));
+  updateStats();
+  document.getElementById('nextQuizBtn').classList.remove('hidden');
+}
+
+function nextQuiz() {
+  quizIndex++;
+  showQuiz();
+}
+
+// Event listeners
+document.querySelectorAll('.exam-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    currentExam = btn.dataset.exam;
+    document.querySelectorAll('.exam-btn').forEach(b => b.classList.remove('bg-orange-500','bg-blue-500','bg-green-500','bg-purple-500'));
+    applyFilters();
+  });
+});
+
+document.getElementById('categoryFilter').addEventListener('change', e => {
+  currentCategory = e.target.value;
+  applyFilters();
+});
+
+document.getElementById('weakModeToggle').addEventListener('change', e => {
+  weakMode = e.target.checked;
+  applyFilters();
+});
+
+document.getElementById('cardInner').addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === ' ') flipCard();
+  if (e.key === 'ArrowRight') nextCard();
+  if (e.key === 'ArrowLeft') prevCard();
+});
+
+applyFilters();
+updateStats();
+</script>
+</body>
+</html>
